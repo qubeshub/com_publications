@@ -1,250 +1,121 @@
-/**
- * @package    hubzero-cms
- * @copyright  Copyright (c) 2005-2020 The Regents of the University of California.
- * @license    http://opensource.org/licenses/MIT MIT
- */
+String.prototype.nohtml = function () {
+	return this + (this.indexOf('?') == -1 ? '?' : '&') + 'no_html=1';
+};
 
-jQuery(document).ready(function($){
-	$('.entries-filters select').on('change', function(e){
-		$(this).closest('form').submit();
-	});
 
-	$('a.showBundle').fancybox({
-		type: 'ajax',
-		width: 800,
-		height: 'auto',
-		autoSize: false,
-		fitToView: false,
-		beforeLoad: function() {
+// Shorten list of content files
+$(document).ready(function () {
+    const $list = $('.file > .pub-content > .element-list').children();
+    
+    if ($list.length > 3) {
+        const $thirdItem = $('.file > .pub-content > .element-list >li:nth-child(3)')
+        const $moreLink = $('.more-files')
+        $thirdItem.nextAll().addClass('hide')
+        $moreLink.removeClass('hide')
+    }
+
+    // Show more
+	$('a.more-content').on('click', function(e) {
+        e.preventDefault();
+
+        $(this).closest('.abstract-preview').addClass('hide');
+        $($(this).attr('href')).removeClass('hide');
+    })
+
+    // Tags
+    const topLevelTag = $('.top-level')
+    topLevelTag.each(function () {
+        const subTags = $(this).find('.tag')
+        let counter = subTags.length
+
+        subTags.each(function () {
+            $(this).css('z-index', counter)
+            counter--
+        })
+    })
+
+    $('#fancybox-iframe').fancybox({
+        src: $(this).attr('href'),
+        type: 'iframe',
+        scrolling: true,
+        autoSize: false,
+        fitToView: true,
+        titleShow: false,
+        tpl: {
+            wrap:'<div class="fancybox-wrap"><div class="fancybox-skin"><div class="fancybox-outer"><div id="sbox-content" class="fancybox-inner"></div></div></div></div>'
+        },
+    });
+
+    $('#fancybox-license, .license-terms').fancybox({
+        type: 'ajax',
+        autoSize: false,
+        fitToView: true,
+        titleShow: false,
+        tpl: {
+            wrap:'<div class="fancybox-wrap"><div class="fancybox-skin"><div class="fancybox-outer"><div id="sbox-content" class="fancybox-inner"></div></div></div></div>'
+        },
+        beforeLoad: function() {
 			href = $(this).attr('href');
-			if (href.indexOf('?') == -1) {
-				href += '?';
-			} else {
-				href += '&';
-			}
-			$(this).attr('href', href + 'tmpl=component');
-		}
-	});
-
-	$('a.play').fancybox({
-		type: 'ajax',
-		width: 800,
-		height: 'auto',
-		autoSize: false,
-		fitToView: false,
-		wrapCSS: 'sbp-window',
-		beforeLoad: function() {
-			href = $(this).attr('href');
-			if (href.indexOf('?') == -1) {
-				href += '?no_html=1';
-			} else {
-				href += '&no_html=1';
-			}
-			$(this).attr('href', href);
-
-			if ($(this).attr('class')) {
-				var sizeString = $(this).attr('class').split(' ').pop();
-				if (sizeString && sizeString.match('/\d+x\d+/')) {
-					var sizeTokens = sizeString.split('x');
-					$.fancybox().width = parseInt(sizeTokens[0]);
-					$.fancybox().height = parseInt(sizeTokens[1]);
-				}
-			}
+			$(this).attr('href', href.nohtml());
 		},
-		afterShow: function() {
-			if ($('#embedded-content')) {
-				$('#embedded-content').contents().find("body").css({'max-height':'460px'});
-				$('#embedded-content').contents().find("video").css({'max-height':'450px'});
-				$('#embedded-content').contents().find("body").css({'max-width':'800px'});
-				$('#embedded-content').contents().find("video").css({'width':'100%'});
-			}
-			if ($('#hubForm-ajax')) {
-				$('#hubForm-ajax').submit(function(e) {
-					e.preventDefault();
-					$.post($(this).attr('action'));
-					$.fancybox().close();
-					return false;
-				});
-			}
-		}
-	});
+    })
 
-	$('.fixedResourceTip').tooltip({
-		position:'TOP RIGHT',
-		offset: [10,-20],
-		onBeforeShow: function(event, position) {
-			var tip = this.getTip(),
-				tipText = tip[0].innerHTML;
+    // Load plugin section via ajax
+    const ajaxLoad = (url) => {
+        var container = $('.content-display');
 
-			if (tipText.indexOf(" :: ") != -1) {
-				var parts = tipText.split(" :: ");
-				tip[0].innerHTML = "<span class=\"tooltip-title\">"+parts[0]+"</span><span>"+parts[1]+"</span>";
-			}
-		}
-	});
+        container.load(`${url} .content-display > *`, function () {
 
-	$('.metadata').each(function(i, meta) {
-		$('.rankinfo')
-			.on('mouseover', function(e) {
-				$(this).addClass('active');
-			})
-			.on('mouseout', function(e) {
-				$(this).removeClass('active');
-			});
-	});
+            if (window.location.href.indexOf('usage') > -1) {
+                $('<style type="text/css">@import url("/app/plugins/publications/usage/assets/css/usage.css")</style>').appendTo("head");
+                $.getScript('/app/plugins/publications/usage/assets/js/usage.js')
+            }
+            if (window.location.href.indexOf('comments') > -1) {
+                $('<style type="text/css">@import url("/app/plugins/publications/comments/assets/css/comments.css")</style>').appendTo("head");
+                $.getScript('/app/plugins/publications/comments/assets/js/comments.js')
+            }
+        })
+    }
 
-	// Primary-document info pop-up
-	if ($('#primary-document').length > 0 && $('#primary-document_pop').length > 0) {
-		$('#primary-document')
-			.on('mouseover', '#primary-document_pop', function(e) {
-				$(this).show();
-			})
-			.on('mouseout', '#primary-document_pop', function(e) {
-				$(this).hide();
-			});
-	}
+    // Update active class on menu
+    const activeTab = (tab) => {
+        $('a.tab').parent().removeClass('active')
+        $('a.tab').children('.fc-caret-right').remove()
+        tab.parent().addClass('active')
+        tab.prepend(`<span class="fc fc-caret-right"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48">
+        <path d="M20.4,0.3c-1.2,0.5-1.8,1.5-1.8,2.8v41.8c0,1.3,0.6,2.2,1.8,2.8c1.2,0.5,2.3,0.3,3.2-0.6l20.9-20.9c0.6-0.7,0.9-1.4,0.8-2.2
+	    c0-0.7-0.3-1.4-0.8-2.1L23.6,1C22.7,0,21.6-0.2,20.4,0.3z"></path></svg></span>`)
+    }
 
-	// Launch options
-	if ($('#launch-primary').length > 0 && $('#launch-choices').length > 0)
-	{
-		var keyupTimer = '';
-		$('#launch-primary').on('click', function(e) {
-			e.preventDefault();
-			if (keyupTimer) {
-				clearTimeout(keyupTimer);
-			}
-			if ($('#launch-choices').hasClass('hidden')) {
-				$('#launch-choices').removeClass('hidden');
-				var keyupTimer = setTimeout((function()
-				{
-					$('#launch-choices').addClass('hidden');
-				}), 6000);
-			}
-		});
-	}
+    $('a.tab').on('click', function (e) {
+		e.preventDefault()
+        const url = $(this).attr('href');
 
-	//Hubpresenter
-	$(".hubpresenter, .video").each(function(i, el) {
-		if ($(el).attr('href') && $(el).attr('href').indexOf('?') == -1) {
-			$(el).attr('href', $(el).attr('href') + '?tmpl=component');
-		} else {
-			$(el).attr('href', $(el).attr('href') + '&tmpl=component');
-		}
-	});
+        window.history.pushState(null, '', url)
 
-	//HUBpresenter open window
-	$(".hubpresenter").on('click', function(e) {
-		mobile = navigator.userAgent.match(/iPad|iPhone|iPod|Android/i) != null;
-		if (!mobile) {
-			e.preventDefault();
-			HUBpresenter_window = window.open($(this).attr('href'),'name','height=650,width=1100');
-		}
-	});
+        ajaxLoad(url)
+        activeTab($(this))
+        
+    })
 
-	$(".video").on('click', function(e) {
-		mobile = navigator.userAgent.match(/iPad|iPhone|iPod|Android/i) != null;
-		if (!mobile) {
-			e.preventDefault();
-			var w = 0,
-				h = 0,
-				dw = 900,
-				dh = 600;
+    $(window).on('popstate', function (event) {
+        const url = event.target.location.pathname
+        let active = ''
 
-			//get the dimensions from classs name
-			dim = $(this).attr('class').split(" ").pop();
+        ajaxLoad(url)
 
-			//if we have dimensions then parse them
-			if (dim.match(/[0-9]{2,}x[0-9]{2,}/g)) {
-				dim = dim.split("x");
-				w = dim[0];
-				h = dim[1];
-			} else {
-				w = dw;
-				h = dh;
-			}
+        // Update active class on menu
+        $('a.tab').each(function () {
+            if ($(this).attr('href') === url) {
+                activeTab($(this))
+                active = 'active'
+            }
+        })
 
-			//open poup
-	 		video_window = window.open( $(this).attr('href'),'videowindow','height=' + h + ', width=' + w + ', menubar=no, toolbar=no, titlebar=no, resizable=no');
-		}
-	});
+        // If url doesn't contain a plugin - about is active
+        if (!active.length) {
+                activeTab($('.content-menu a.tab:first'))
+        }
+    })
+})
 
-	//------------------------
-	// screenshot thumbnail slider
-	//------------------------
-
-	var target = $('.showcase-pane')[0];
-
-	if ($('#showcase') && target) {
-		var sidemargin = 4,
-			thumbwidth = 110,
-			moveto = 0,
-			active = 1,
-			panels = 0;
-
-		var next = $('#showcase-next'),
-			prev = $('#showcase-prev');
-
-		thwidth = $('.thumbima').length * sidemargin * 2 + $('.thumbima').length * thumbwidth;
-		var win_width = $('#showcase-window').outerWidth();
-
-		if (thwidth/win_width < 1) {
-			next.addClass('inactive');
-			prev.addClass('inactive');
-		}
-
-		// go next
-		if (next.length > 0) {
-			next
-				.on('mouseover', function() {
-					if (thwidth/win_width < 1) {
-						$(this).addClass('inactive');
-						prev.addClass('inactive');
-					} else {
-						$(this).removeClass('inactive');
-						prev.removeClass('inactive');
-					}
-				})
-				.on('click', function() {
-					if (thwidth/win_width < 1) {
-						panels = 0;
-					} else {
-						panels = Math.round(thwidth/win_width);
-					}
-					if (panels == 1 && thwidth > win_width)
-					{
-						panels = 2;
-					}
-
-					if (panels >= 1 && active < panels) {
-						active ++;
-						moveto -= win_width;
-
-						$(target).animate({ "left": moveto }, 1000);
-					}
-				});
-		}
-
-		// go prev
-		if (prev.length > 0) {
-			prev
-				.on('mouseover', function() {
-					if (thwidth/win_width < 1) {
-						$(this).addClass('inactive');
-						next.addClass('inactive');
-					} else {
-						$(this).removeClass('inactive');
-						next.removeClass('inactive');
-					}
-				})
-				.on('click', function() {
-					panels = Math.round(thwidth/win_width);
-					if (panels >= 1 && active > 1) {
-						active --;
-						moveto += win_width;
-
-						$(target).animate({ "left": moveto }, 1000);
-					}
-				});
-		}
-	}
-});

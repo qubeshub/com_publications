@@ -8,163 +8,10 @@
 // No direct access
 defined('_HZEXEC_') or die();
 
-$webpath = $this->config->get('webpath');
-
-$authorized = $this->publication->access('view-all');
-
-$abstract = $this->publication->abstract;
 $description = $this->publication->describe('parsed');
 
-$this->publication->authors();
-$this->publication->attachments();
-$this->publication->license();
-
-$data = array();
-preg_match_all("#<nb:(.*?)>(.*?)</nb:(.*?)>#s", $this->publication->metadata == null ? '' : $this->publication->metadata, $matches, PREG_SET_ORDER);
-if (count($matches) > 0)
-{
-	foreach ($matches as $match)
-	{
-		$data[$match[1]] = $match[2];
-	}
-}
-
-$category = $this->publication->_category;
-$customFields = $this->publication->_curationModel->getMetaSchema();
-
-include_once Component::path('com_publications') . DS . 'models' . DS . 'elements.php';
-
-$metaElements = new \Components\Publications\Models\Elements($data, $customFields);
-$schema = $metaElements->getSchema();
-
-?>
-<div class="pubabout">
-<?php
-	// Show gallery images
-	$modelHandler = new \Components\Publications\Models\Handlers($this->database);
-
-	// Load image handler
-	if ($handler = $modelHandler->ini('imageviewer'))
-	{
-		echo $handler->showImageBand($this->publication);
-	}
-?>
-
-	<h3><?php echo Lang::txt('COM_PUBLICATIONS_DESCRIPTION'); ?></h3>
-	<div class="pub-content">
-		<?php echo $description; ?>
-	</div>
-
-<?php
-	// List all content?
-	$listAll = isset($this->publication->_curationModel->_manifest->params->list_all)
-			? $this->publication->_curationModel->_manifest->params->list_all :  0;
-	$listLabel = isset($this->publication->_curationModel->_manifest->params->list_label)
-			? $this->publication->_curationModel->_manifest->params->list_label
-			: Lang::txt('COM_PUBLICATIONS_CONTENT_LIST');
-	// Add plugin style
-	\Hubzero\Document\Assets::addPluginStylesheet('publications', 'supportingdocs');
-
-	if ($listAll)
-	{
-		// Get elements in primary and supporting role
-		$prime    = $this->publication->_curationModel->getElements(1);
-		$second   = $this->publication->_curationModel->getElements(2);
-		$elements = array_merge($prime, $second);
-
-		// Get attachment type model
-		$attModel = new \Components\Publications\Models\Attachments($this->database);
-
-		if ($elements)
-		{
-			$append = null;
-			// Get file path
-			$path = \Components\Publications\Helpers\Html::buildPubPath(
-				$this->publication->id,
-				$this->publication->version_id,
-				$webpath,
-				'',
-				1
-			);
-			$licFile = $path . DS . 'LICENSE.txt';
-			if (file_exists($licFile))
-			{
-				$licenseUrl = Route::url('index.php?option=' . $this->option . '&id=' . $this->publication->id . '&task=license' . '&v=' . $this->publication->version_id);
-				$append = '<li><a href="' . $licenseUrl . '" class="license-terms play" rel="external">' . Lang::txt('COM_PUBLICATIONS_LICENSE_TERMS') . '</a></li>';
-			}
-
-			// Archival path
-			$tarname  = Lang::txt('Resource') . '_' . $this->publication->id . '.zip';
-			$archPath = $path . DS . $tarname;
-
-			$showArchive = isset($this->publication->_curationModel->_manifest->params->show_archival)
-					? $this->publication->_curationModel->_manifest->params->show_archival :  0;
-			$archiveBase = 'index.php?option=com_publications&id=' . $this->publication->id . '&task=serve&v=' . $this->publication->version_number;
-			$archiveUrl = Route::url($archiveBase . '&render=archive');
-			$showArchive = ($showArchive && file_exists($archPath)) ? true : false;
-
-			// Draw list
-			$list = $attModel->listItems(
-				$elements,
-				$this->publication,
-				$authorized,
-				$append
-			);
-			?>
-			<h3 class="list-header">
-				<?php echo $listLabel ? $listLabel : Lang::txt('COM_PUBLICATIONS_CONTENT_LIST'); ?>
-				<?php if ($showArchive && $authorized) : ?>
-					<span class="browsebundle">
-						(<a class="showBundle" href="<?php echo Route::url($archiveBase . '&render=showcontents&tmpl=component'); ?>">
-							<?php echo Lang::txt('COM_PUBLICATIONS_BROWSE_ARCHIVE_PACKAGE'); ?>
-						</a>)
-					</span>
-					<span class="viewalltypes archival-package">
-						<a href="<?php echo $archiveUrl; ?>">
-							<?php echo Lang::txt('COM_PUBLICATIONS_ARCHIVE_PACKAGE'); ?>
-						</a>
-					</span>
-				<?php endif; ?>
-			</h3>
-			<div class="pub-content">
-				<?php echo $list; ?>
-			</div>
-		<?php
-		}
-	}
-
-	$citations = null;
-	if ($this->publication->params->get('show_metadata'))
-	{
-		if (!isset($schema->fields) || !is_array($schema->fields))
-		{
-			$schema = new stdClass();
-			$schema->fields = array();
-		}
-		foreach ($schema->fields as $field)
-		{
-			if (isset($data[$field->name]))
-			{
-				if ($field->name == 'citations')
-				{
-					$citations = $data[$field->name];
-				}
-				elseif ($value = $metaElements->display($field->type, $data[$field->name]))
-				{
-					?>
-					<h3><?php echo $this->escape($field->label); ?></h3>
-					<div class="pub-content">
-						<?php echo $value; ?>
-					</div>
-					<?php
-				}
-			}
-		}
-	}
-?>
-
-<?php if (($this->publication->params->get('show_citation'))) { ?>
-	<?php
+// Consider moving this to controller
+if (($this->publication->params->get('show_citation'))) {
 	if ($this->publication->params->get('show_citation') == 1
 	|| $this->publication->params->get('show_citation') == 2)
 	{
@@ -191,76 +38,36 @@ $schema = $metaElements->getSchema();
 		{
 			$cite->version = $this->publication->version_label;
 		}
-
-		if ($this->publication->params->get('show_citation') == 2)
-		{
-			$citations = '';
-		}
 	}
 	else
 	{
 		$cite = null;
 	}
+    // Using \Templates\Bmc\Publications\Helpers\Html was throwing an error
+    $citeinstruct  = \Components\Publications\Helpers\Html::citation($cite, $this->publication, '');
+}
 
-	$citeinstruct  = \Components\Publications\Helpers\Html::citation($cite, $this->publication, $citations);
-	?>
-	<h3 id="citethis"><?php echo Lang::txt('COM_PUBLICATIONS_CITE_THIS'); ?></h3>
-	<div class="pub-content">
-		<?php echo $citeinstruct; ?>
-	</div>
-<?php } ?>
-<?php if ($this->publication->params->get('show_submitter') && $this->publication->submitter()) { ?>
-	<h3><?php echo Lang::txt('COM_PUBLICATIONS_SUBMITTER'); ?></h3>
-	<div class="pub-content">
-		<?php
-			$submitter  = $this->publication->_submitter->name;
-			$submitter .= $this->publication->_submitter->organization
-					? ', ' . $this->publication->_submitter->organization : '';
-			echo $this->escape($submitter);
-		?>
-	</div>
-<?php } ?>
-<?php if ($this->publication->params->get('show_tags')) {
-	$this->publication->getTagCloud(User::authorise('core.admin')?1:0);
-	?>
-	<?php if ($this->publication->_tagCloud) { ?>
-		<h3><?php echo Lang::txt('COM_PUBLICATIONS_TAGS'); ?></h3>
-		<div class="pub-content">
-			<?php
-				echo $this->publication->_tagCloud;
-			?>
-		</div>
-	<?php } ?>
-<?php } ?>
-<?php
-	if ($this->publication->params->get('show_series')):
-		if ($series = $this->publication->getSeries()):
-			$this->view('_series_list')
-				->set('series', $series)
-				->display();
-		endif;
-	endif;
-?>
-<?php
 // Show version notes
+$notes = null;
 if (($this->publication->params->get('show_notes')) && $this->publication->get('release_notes'))
 {
 	$notes = $this->publication->notes('parsed');
-	?>
-	<h3><?php echo Lang::txt('COM_PUBLICATIONS_NOTES'); ?></h3>
-	<div class="pub-content">
-		<?php
-			echo $notes;
-		?>
-	</div>
-	<?php
 }
 ?>
-</div><!-- / .pubabout -->
 
-<?php
-	/* Temporarily removing this from the main view in favor of an overlay
-	$this->css('filelist.css');
-	$this->view('_bundle_metadata')
-		->set('bundle', $this->bundle)
-		->display();*/
+<h3><?php echo Lang::txt('COM_PUBLICATIONS_DESCRIPTION'); ?></h3>
+<?php echo $description; ?>
+
+<?php if ($notes) { ?>
+<h3><?php echo Lang::txt('COM_PUBLICATIONS_NOTES'); ?></h3>
+<div class="pub-content">
+    <?php echo $notes; ?>
+</div>
+<?php } ?>
+
+<?php if (!empty($citeinstruct)) { ?>
+<h3 id="citethis"><?php echo Lang::txt('COM_PUBLICATIONS_CITE_THIS'); ?></h3>
+<div class="pub-content">
+    <?php echo $citeinstruct; ?>
+</div>
+<?php } ?>

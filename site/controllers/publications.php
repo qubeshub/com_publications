@@ -762,7 +762,17 @@ class Publications extends SiteController
 				'publication_version_id' => $publicationVersionId
 			]);
 
-			$this->setView('about', 'default');
+			// setView() doesn't pass a base path, so inside a supergroup page (option
+			// com_groups) the layouts would be looked for in com_groups. This object
+			// is also reused for the record itself (setName('view') below).
+			$this->view = new \Hubzero\Component\View(array(
+				'base_path' => $this->_base_path,
+				'name'      => 'about',
+				'layout'    => 'default'
+			));
+			$this->view->set('option', $this->_option);
+			$this->view->set('task', 'about');
+			$this->view->set('controller', $this->_controller);
 			$this->view->set('config', $this->config);
 			$this->view->set('publication', $this->model);
 			$this->view->set('authorized', $authorized);
