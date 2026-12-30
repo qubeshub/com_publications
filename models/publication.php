@@ -1679,7 +1679,11 @@ class Publication extends Obj
 					$content = (string) stripslashes($this->get($field, ''));
 					if ($field == 'metadata')
 					{
-						$content = (string) stripslashes($this->getNbtag($aliasmap));
+						// Hand the plugins only this tag's HTML. They sanitize the whole
+						// field, which would strip the custom <nb:...> wrappers and
+						// leave nothing to look the tag up by afterwards.
+						$content = (string) stripslashes((string) $this->getNbtag($aliasmap));
+						$this->set($field, $content);
 					}
 					Event::trigger('content.onContentPrepare', array(
 						'com_publications.publication.' . $field,
@@ -1688,11 +1692,6 @@ class Publication extends Obj
 					));
 
 					$parsed = (string) stripslashes($this->get($field, ''));
-
-					if ($field == 'metadata')
-					{
-						$parsed = (string) stripslashes($this->getNbtag($aliasmap));
-					}
 
 					$this->set($field . '.parsed', $parsed);
 					$this->set($field, $content);
